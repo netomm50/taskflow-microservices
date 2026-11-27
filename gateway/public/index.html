@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow Microservices</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0b1120; color: #e2e8f0; padding: 24px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
+    h1 { font-size: 1.5rem; color: #38bdf8; }
+    .sub { color: #94a3b8; font-size: 0.9rem; }
+    .health-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+    .badge { background: #1e293b; border: 1px solid #334155; padding: 8px 14px; border-radius: 999px; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; }
+    .dot.on { background: #22c55e; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-bottom: 24px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; }
+    .card h2 { font-size: 1.05rem; margin-bottom: 12px; color: #f8fafc; }
+    label { display: block; font-size: 0.82rem; color: #94a3b8; margin-top: 10px; margin-bottom: 4px; }
+    input, select, button { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.9rem; }
+    button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; margin-top: 12px; transition: background 0.15s; }
+    button:hover { background: #0369a1; }
+    .btn-sm { width: auto; padding: 5px 10px; margin-top: 0; font-size: 0.8rem; }
+    .btn-danger { background: #dc2626; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-ghost { background: #334155; }
+    .btn-ghost:hover { background: #475569; }
+    .tasks-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .task-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .task-title { font-weight: 600; }
+    .task-title.done { text-decoration: line-through; color: #64748b; }
+    .meta { font-size: 0.78rem; color: #94a3b8; margin-top: 4px; }
+    .actions { display: flex; gap: 6px; }
+    .toast { margin-top: 10px; font-size: 0.85rem; color: #38bdf8; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>TaskFlow Microservices</h1>
+        <p class="sub">API Gateway (:3000) + Users Service (:3001) + Tasks Service (:3002)</p>
+      </div>
+      <button class="btn-sm btn-ghost" onclick="loadHealth()">Atualizar status</button>
+    </header>
+
+    <div class="health-bar" id="healthBar"></div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Usuário (Users Service)</h2>
+        <label>Usuário ativo</label>
+        <select id="activeUserSelect" onchange="loadTasks()"></select>
+
+        <label>Novo usuário - Nome</label>
+        <input id="userName" placeholder="Ex.: Ana Silva" />
+
+        <label>Novo usuário - E-mail</label>
+        <input id="userEmail" placeholder="Ex.: ana@taskflow.local" />
+
+        <label>Função / Área</label>
+        <input id="userRole" placeholder="Ex.: Suporte N2" />
+
+        <button onclick="createUser()">Cadastrar usuário</button>
+        <div class="toast" id="userToast"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Nova Tarefa (Tasks Service)</h2>
+        <label>Título da tarefa</label>
+        <input id="taskTitle" placeholder="Ex.: Configurar backup automático" />
+
+        <label>Prioridade</label>
+        <select id="taskPriority">
+          <option value="baixa">Baixa</option>
+          <option value="media" selected>Média</option>
+          <option value="alta">Alta</option>
+        </select>
+
+        <button onclick="createTask()">Criar tarefa</button>
+        <div class="toast" id="taskToast"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tasks-header">
+        <h2>3. Tarefas do Usuário</h2>
+        <select id="statusFilter" style="width: auto;" onchange="loadTasks()">
+          <option value="todas">Todas</option>
+          <option value="pendente">Pendentes</option>
+          <option value="concluida">Concluídas</option>
+        </select>
+      </div>
+      <div id="tasksList"></div>
+    </div>
+  </div>
+
+  <script>
+    async function loadHealth() {
+      const res = await fetch('/api/health');
+      const data = await res.json();
+      const items = [
+        { label: 'Gateway :3000', ok: data.gateway.online },
+        { label: 'Users :3001', ok: data.services.users.online },
+        { label: 'Tasks :3002', ok: data.services.tasks.online }
+      ];
+      document.getElementById('healthBar').innerHTML = items.map(i => `
+        <div class="badge">
+          <span class="dot ${i.ok ? 'on' : ''}"></span>
+          <span>${i.label} (${i.ok ? 'online' : 'offline'})</span>
+        </div>
+      `).join('');
+    }
+
+    async function loadUsers() {
+      const select = document.getElementById('activeUserSelect');
+      const prev = select.value;
+      const res = await fetch('/api/users');
+      if (!res.ok) return;
+      const users = await res.json();
+      select.innerHTML = users.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      if (prev && users.some(u => u.id === prev)) select.value = prev;
+      loadTasks();
+    }
+
+    async function createUser() {
+      const toast = document.getElementById('userToast');
+      const name = document.getElementById('userName').value.trim();
+      const email = document.getElementById('userEmail').value.trim();
+      const role = document.getElementById('userRole').value.trim();
+
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, role })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.style.color = '#f87171';
+        toast.textContent = data.error || 'Erro ao cadastrar.';
+        return;
+      }
+      toast.style.color = '#4ade80';
+      toast.textContent = `Usuário ${data.name} criado (${data.id}).`;
+      document.getElementById('userName').value = '';
+      document.getElementById('userEmail').value = '';
+      document.getElementById('userRole').value = '';
+      await loadUsers();
+      document.getElementById('activeUserSelect').value = data.id;
+      loadTasks();
+    }
+
+    async function loadTasks() {
+      const userId = document.getElementById('activeUserSelect').value;
+      const status = document.getElementById('statusFilter').value;
+      const list = document.getElementById('tasksList');
+      if (!userId) {
+        list.innerHTML = '<p class="sub">Nenhum usuário selecionado.</p>';
+        return;
+      }
+
+      const res = await fetch(`/api/tasks?userId=${encodeURIComponent(userId)}&status=${encodeURIComponent(status)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        list.innerHTML = `<p style="color:#f87171">${data.error || 'Erro ao buscar tarefas.'}</p>`;
+        return;
+      }
+
+      if (!data.length) {
+        list.innerHTML = '<p class="sub">Nenhuma tarefa encontrada para este filtro.</p>';
+        return;
+      }
+
+      list.innerHTML = data.map(t => `
+        <div class="task-item">
+          <div>
+            <div class="task-title ${t.status === 'concluida' ? 'done' : ''}">${t.title}</div>
+            <div class="meta">Status: ${t.status} • Prioridade: ${t.priority} • ID: ${t.id}</div>
+          </div>
+          <div class="actions">
+            <button class="btn-sm btn-ghost" onclick="toggleTask('${t.id}', '${t.status}')">
+              ${t.status === 'concluida' ? 'Reabrir' : 'Concluir'}
+            </button>
+            <button class="btn-sm btn-danger" onclick="deleteTask('${t.id}')">Excluir</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function createTask() {
+      const toast = document.getElementById('taskToast');
+      const userId = document.getElementById('activeUserSelect').value;
+      const title = document.getElementById('taskTitle').value.trim();
+      const priority = document.getElementById('taskPriority').value;
+
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, title, priority })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.style.color = '#f87171';
+        toast.textContent = data.error || 'Erro ao criar tarefa.';
+        return;
+      }
+      toast.style.color = '#4ade80';
+      toast.textContent = 'Tarefa criada com sucesso!';
+      document.getElementById('taskTitle').value = '';
+      loadTasks();
+    }
+
+    async function toggleTask(id, currentStatus) {
+      const nextStatus = currentStatus === 'concluida' ? 'pendente' : 'concluida';
+      await fetch(`/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      loadTasks();
+    }
+
+    async function deleteTask(id) {
+      await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+      loadTasks();
+    }
+
+    loadHealth();
+    loadUsers();
+    setInterval(loadHealth, 5000);
+  </script>
+</body>
+</html>

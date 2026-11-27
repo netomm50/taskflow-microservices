@@ -1,0 +1,12 @@
+﻿{
+  "name": "users-service",
+  "version": "1.0.0",
+  "description": "Microsserviço de usuários e autenticação do TaskFlow",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.1"
+  }
+}

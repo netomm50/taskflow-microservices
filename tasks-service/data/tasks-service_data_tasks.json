@@ -1,0 +1,18 @@
+[
+  {
+    "id": "tsk-1",
+    "userId": "usr-1",
+    "title": "Subir pipeline CI/CD no GitHub Actions",
+    "priority": "alta",
+    "status": "pendente",
+    "createdAt": "2026-11-27T19:00:00.000Z"
+  },
+  {
+    "id": "tsk-2",
+    "userId": "usr-1",
+    "title": "Revisar logs do servidor de aplicação",
+    "priority": "media",
+    "status": "concluida",
+    "createdAt": "2026-11-27T19:05:00.000Z"
+  }
+]
